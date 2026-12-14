@@ -6,6 +6,21 @@ backend:
   url: http://localhost:11434/v1/chat/completions   # Ollama, vLLM, llama.cpp...
   model: llama3.2:1b
 
+identity:
+  # DEMO KEYS ONLY. Never commit real keys; load real ones from the environment.
+  api_keys:
+    demo-customer: {user: alice, role: customer}
+    demo-support:  {user: sam,   role: support}
+    demo-admin:    {user: root,  role: admin}
+  unknown_role: anonymous    # missing/unknown key => this role (no tools)
+
+policy:                      # OPA: who may call which tool, on whose data
+  enabled: true
+  mode: block                # block | log
+  url: http://localhost:8181/v1/data/firewall/authz
+  timeout_seconds: 2
+  fail_closed: true          # OPA down/error => deny
+
 rate_limit:
   requests_per_minute: 30    # per API key (or IP if no key)
 

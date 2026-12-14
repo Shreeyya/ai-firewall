@@ -2,3 +2,5 @@
 __pycache__/
 .pytest_cache/
 decisions.jsonl
+opa
+opa.exe

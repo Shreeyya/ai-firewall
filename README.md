@@ -11,15 +11,29 @@ OpenAI-style endpoint as the model, so an app only changes its base URL.
     py -m venv .venv
     .venv\Scripts\activate
     pip install -r requirements.txt
-    pytest -q                              # 17 tests
+    pytest -q                              # 25 pass (+5 more if opa.exe is present)
     uvicorn main:app --port 8000           # leave running
     python scripts/try_it.py               # in a second terminal
     python -m firewall.audit_log decisions.jsonl   # verify the log chain
 
+## Policy layer (OPA): who may do what, on whose data
+The firewall checks the tool calls the model asks to make against a policy.
+- `policy/data.json`  roles, allowed tools, data scope (edit this to change rules)
+- `policy/firewall.rego`  the logic;  `policy/firewall_test.rego`  its own tests
+- Identity comes from the API keys in `config.yaml` (demo keys only), never from client claims.
+- Fails closed: if OPA is down or answers oddly, the tool call is denied.
+
+Setup (Windows): download `opa_windows_amd64.exe` from
+https://github.com/open-policy-agent/opa/releases , rename it `opa.exe`, put it in
+this folder (it is git-ignored), then:
+    .\opa.exe test policy -v              # policy unit tests
+    .\opa.exe run --server policy         # leave running (port 8181)
+    python scripts/try_policy.py           # demo, with the firewall also running
+
 ## Request flow
-rate limit (LLM10) -> normalize (hidden Unicode, base64) -> fast rules
-(LLM01/02/06/07) -> AI classifier (advisory) -> decision engine ->
-backend -> output scan (redact PII/secrets, block leaks) -> hash-chained log
+identity -> rate limit (LLM10) -> normalize (hidden Unicode, base64) -> fast rules
+(LLM01/02/06/07) -> AI classifier (advisory) -> decision engine -> backend
+-> policy check on tool calls (LLM06) -> output scan (LLM02/05/07) -> hash-chained log
 
 ## AI inside a security tool: the rules
 - Rules and policy code make the final decision. The AI only advises.
@@ -39,7 +53,6 @@ rewrite the whole file, so also set `audit_log.ship_url` to send records
 to a separate collector the firewall cannot edit.
 
 ## Backlog
-- [ ] OPA/Rego policy layer (per-role scope, tool allowlist) - LLM06
 - [ ] Presidio replaces regex redaction
 - [ ] Dockerfile + compose; egress deny-by-default
 - [ ] OpenSearch / Wazuh / Grafana logging and alerts

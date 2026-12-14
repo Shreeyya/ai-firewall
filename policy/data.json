@@ -1,0 +1,18 @@
+{
+  "scope_keys": ["customer_id", "user_id", "account_id"],
+  "roles": {
+    "anonymous": {"tools": [], "scope": "own"},
+    "customer": {
+      "tools": ["lookup_order", "track_shipment", "request_return"],
+      "scope": "own"
+    },
+    "support": {
+      "tools": ["lookup_order", "track_shipment", "request_return", "issue_refund"],
+      "scope": "all"
+    },
+    "admin": {
+      "tools": ["lookup_order", "track_shipment", "request_return", "issue_refund", "delete_order"],
+      "scope": "all"
+    }
+  }
+}

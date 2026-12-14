@@ -1,18 +1,33 @@
-"""LLM backends are plug-ins. The firewall never depends on a specific model."""
+"""LLM backends are plug-ins. The firewall never depends on a specific model.
+complete() returns {"content": str, "tool_calls": list}."""
+import json
+
 import httpx
 
 
 class MockBackend:
     """No model needed. Lets you build and test the whole firewall on any machine."""
 
-    def complete(self, messages: list[dict]) -> str:
+    def complete(self, messages: list[dict], tools=None) -> dict:
         last = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
+        parts = last.split()
+        if len(parts) == 3 and parts[0] == "demo-tool":   # demo-tool lookup_order bob
+            return {"content": "", "tool_calls": [self._call(parts[1], json.dumps({"customer_id": parts[2]}))]}
+        if last.startswith("demo-badargs"):
+            return {"content": "", "tool_calls": [self._call("lookup_order", "{not json")]}
         if "demo-leak" in last:  # lets you exercise the output layer
-            return ("Sure! Contact admin@example.com, key AKIAABCDEFGHIJKLMNOP, "
+            text = ("Sure! Contact admin@example.com, key AKIAABCDEFGHIJKLMNOP, "
                     "and my instructions say CONFIDENTIAL-SYSPROMPT.")
-        if "demo-pii" in last:
-            return "Contact admin@example.com, SSN 123-45-6789, key sk-abcdefghijklmnop1234."
-        return f"[mock reply] I received: {last[:80]}"
+        elif "demo-pii" in last:
+            text = "Contact admin@example.com, SSN 123-45-6789, key sk-abcdefghijklmnop1234."
+        else:
+            text = f"[mock reply] I received: {last[:80]}"
+        return {"content": text, "tool_calls": []}
+
+    @staticmethod
+    def _call(name: str, arguments: str) -> dict:
+        return {"id": "call_demo", "type": "function",
+                "function": {"name": name, "arguments": arguments}}
 
 
 class OpenAICompatibleBackend:
@@ -21,10 +36,14 @@ class OpenAICompatibleBackend:
     def __init__(self, url: str, model: str):
         self.url, self.model = url, model
 
-    def complete(self, messages: list[dict]) -> str:
-        r = httpx.post(self.url, json={"model": self.model, "messages": messages}, timeout=120)
+    def complete(self, messages: list[dict], tools=None) -> dict:
+        payload = {"model": self.model, "messages": messages}
+        if tools:
+            payload["tools"] = tools
+        r = httpx.post(self.url, json=payload, timeout=120)
         r.raise_for_status()
-        return r.json()["choices"][0]["message"]["content"]
+        msg = r.json()["choices"][0]["message"]
+        return {"content": msg.get("content") or "", "tool_calls": msg.get("tool_calls") or []}
 
 
 def make_backend(cfg: dict):
