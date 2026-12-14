@@ -1,0 +1,35 @@
+# AI firewall config. Change behaviour here, not in code.
+# mode per layer: block | log   (log = record findings but allow the request)
+
+backend:
+  type: mock                 # mock | openai_compatible
+  url: http://localhost:11434/v1/chat/completions   # Ollama, vLLM, llama.cpp...
+  model: llama3.2:1b
+
+rate_limit:
+  requests_per_minute: 30    # per API key (or IP if no key)
+
+layers:
+  normalize:
+    mode: log                # hidden/invisible characters: block or just flag
+  heuristics:
+    mode: block              # injection / extraction patterns on input
+  ai_classifier:             # ADVISORY ONLY: can raise risk, never lower it
+    enabled: true
+    mode: block              # block | log
+    type: heuristic          # heuristic (no model needed) | openai_compatible
+    url: http://localhost:11434/v1/chat/completions
+    model: llama3.2:1b       # a small local model, or a guard model
+    prefilter: 0.15          # model runs only if cheap score >= this (or rules fired)
+    suspect_threshold: 0.5   # flagged in the log
+    block_threshold: 0.8     # blocked
+    timeout_seconds: 5
+    max_chars: 2000
+    fail_closed: true        # classifier error/timeout => treat as risky
+  output_scan:
+    mode: block              # on leak marker. PII/secrets are always redacted
+    system_prompt_marker: "CONFIDENTIAL-SYSPROMPT"
+
+audit_log:
+  file: decisions.jsonl      # hash-chained: edits and deletions are detectable
+  ship_url: null             # optional: POST each record to a log collector
