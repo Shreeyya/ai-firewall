@@ -50,3 +50,15 @@ test_one_bad_call_among_good_ones_denies_all if {
 test_other_id_field_names_are_also_scoped if {
 	not authz.allow with input as {"user": {"id": "alice", "role": "customer"}, "tool_calls": [{"name": "lookup_order", "arguments": {"user_id": "bob"}}]}
 }
+
+test_rag_other_users_document_is_denied if {
+	authz.denied_docs == {"d2"} with input as {"user": {"id": "alice", "role": "customer"}, "tool_calls": [], "retrieved": [{"doc_id": "d1", "owner": "alice"}, {"doc_id": "d2", "owner": "bob"}]}
+}
+
+test_rag_public_documents_are_fine if {
+	count(authz.denied_docs) == 0 with input as {"user": {"id": "alice", "role": "customer"}, "tool_calls": [], "retrieved": [{"doc_id": "d1", "owner": "public"}]}
+}
+
+test_rag_support_can_see_all_documents if {
+	count(authz.denied_docs) == 0 with input as {"user": {"id": "sam", "role": "support"}, "tool_calls": [], "retrieved": [{"doc_id": "d2", "owner": "bob"}]}
+}

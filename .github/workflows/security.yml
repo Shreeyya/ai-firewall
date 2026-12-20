@@ -1,0 +1,22 @@
+name: security
+on: [push, pull_request]
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies and scanners
+        run: pip install -r requirements.txt pip-audit bandit
+      - name: Install OPA (pinned version, checksum verified)
+        run: |
+          curl -sSL -o opa https://github.com/open-policy-agent/opa/releases/download/v1.23.2/opa_linux_amd64_static
+          echo "287fd4055e516c612d6beaf04d29413cdea2c3bcbac57d8e0b385f83ec025c5b  opa" | sha256sum -c -
+          chmod +x opa
+      - run: ./opa test policy -v
+      - run: OPA_BIN=./opa pytest -q
+      - run: python scripts/verify_supply_chain.py
+      - run: pip-audit -r requirements.txt
+      - run: bandit -r firewall -q

@@ -21,6 +21,18 @@ policy:                      # OPA: who may call which tool, on whose data
   timeout_seconds: 2
   fail_closed: true          # OPA down/error => deny
 
+limits:                      # LLM10: unbounded consumption
+  max_request_chars: 20000
+  max_messages: 50
+  max_output_tokens: 1024    # clamps the model's max_tokens
+  max_output_chars: 8000
+  daily_token_budget: 200000 # estimated tokens per key per day (0 = off)
+
+supply_chain:                # LLM03
+  allowed_models: ["llama3.2:1b"]   # a request naming another model is refused ([] = no limit)
+  manifest: supply_chain/manifest.json
+  verify_on_start: true      # refuse to start if a pinned model file changed
+
 rate_limit:
   requests_per_minute: 30    # per API key (or IP if no key)
 
@@ -44,6 +56,28 @@ layers:
   output_scan:
     mode: block              # on leak marker. PII/secrets are always redacted
     system_prompt_marker: "CONFIDENTIAL-SYSPROMPT"
+
+system_prompt_protection:    # LLM07
+  shingle_size: 6            # words per fingerprint
+  min_hits: 2                # overlapping fingerprints that count as a leak
+  canary: false              # add a secret marker to the system prompt, block if echoed
+
+output_sanitizer:            # LLM05
+  enabled: true
+  allowed_image_hosts: []    # external images are removed unless host is listed
+  flag_dangerous_commands: true
+
+rag:                         # LLM08 / LLM09 (requests may include "retrieved_context")
+  mode: drop                 # drop (remove bad document) | block | log
+  groundedness_threshold: 0.5
+  groundedness_mode: log     # log | block   (answer not supported by sources)
+  disclaimers:
+    enabled: true
+    text: "Note: this is AI-generated information, not professional advice. Please verify it with a qualified professional."
+
+ingest:                      # LLM04: scan documents before they enter a knowledge base
+  allowed_roles: [admin]
+  max_documents: 200
 
 audit_log:
   file: decisions.jsonl      # hash-chained: edits and deletions are detectable

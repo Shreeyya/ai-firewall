@@ -1,10 +1,3 @@
-import os
-import shutil
-import subprocess
-import time
-from pathlib import Path
-
-import httpx
 import pytest
 import yaml
 from fastapi.testclient import TestClient
@@ -17,9 +10,9 @@ class FakePolicy:
         self.result = {"allow": allow, "reasons": list(reasons), "error": error}
         self.seen = None
 
-    def decide(self, user, tool_calls):
+    def decide(self, user, tool_calls, retrieved=None):
         self.seen = (user, tool_calls)
-        return self.result
+        return {**self.result, "denied_docs": []}
 
 
 @pytest.fixture
@@ -101,33 +94,6 @@ def test_normal_chat_never_touches_policy(make_app):
 
 
 # ---- real OPA + the real Rego policy (skipped if opa is not installed) ----
-def _opa_bin():
-    for cand in (os.environ.get("OPA_BIN"), shutil.which("opa"), "opa.exe", "opa"):
-        if cand and (shutil.which(cand) or Path(cand).is_file()):
-            return cand
-    return None
-
-
-@pytest.fixture(scope="module")
-def opa_server():
-    exe = _opa_bin()
-    if not exe:
-        pytest.skip("OPA binary not found (put opa.exe in the project folder)")
-    proc = subprocess.Popen([exe, "run", "--server", "--addr", "127.0.0.1:8181", "policy"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    for _ in range(50):
-        try:
-            if httpx.get("http://127.0.0.1:8181/health", timeout=0.5).status_code == 200:
-                break
-        except Exception:
-            time.sleep(0.1)
-    else:
-        proc.kill()
-        pytest.skip("OPA did not start")
-    yield
-    proc.kill()
-
-
 def test_real_opa_customer_own_order_allowed(make_app, opa_server):
     assert ask(make_app(), "demo-tool lookup_order alice", "demo-customer").status_code == 200
 

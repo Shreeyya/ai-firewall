@@ -52,8 +52,8 @@ class AuditLog:
     def _ship(self, entry: dict):
         try:
             httpx.post(self.ship_url, json=entry, timeout=2)
-        except Exception:
-            pass  # shipping is best effort; the local chain still exists
+        except Exception:  # nosec B110 - shipping is best effort; the local chain still exists
+            pass
 
 
 def verify(path: str) -> tuple[bool, int | None]:

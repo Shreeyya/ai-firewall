@@ -1,0 +1,4 @@
+{
+  "models": [],
+  "_note": "Add pinned model files with: python scripts/verify_supply_chain.py --add path/to/model.gguf"
+}

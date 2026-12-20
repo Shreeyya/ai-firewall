@@ -11,10 +11,21 @@ OpenAI-style endpoint as the model, so an app only changes its base URL.
     py -m venv .venv
     .venv\Scripts\activate
     pip install -r requirements.txt
-    pytest -q                              # 25 pass (+5 more if opa.exe is present)
+    pytest -q                              # 61 pass, +6 more when opa.exe is in the folder
     uvicorn main:app --port 8000           # leave running
     python scripts/try_it.py               # in a second terminal
     python -m firewall.audit_log decisions.jsonl   # verify the log chain
+
+## OWASP LLM Top 10 coverage
+See `docs/OWASP_COVERAGE.md` for each risk, its control, its test, and its honest limits.
+Measured block and false-positive rates: `python scripts/redteam.py` writes `redteam/REPORT.md`.
+
+## Extra API features
+- `retrieved_context`: send `[{"doc_id","owner","text"}]` with a chat request. Documents are scanned,
+  checked against the user's data scope, then given to the model fenced as untrusted data.
+- `POST /v1/ingest/check`: scan documents before they enter a knowledge base (admin role).
+- `scripts/scan_dataset.py`: scan a dataset file before training or indexing.
+- `scripts/verify_supply_chain.py`: verify pinned model hashes.
 
 ## Policy layer (OPA): who may do what, on whose data
 The firewall checks the tool calls the model asks to make against a policy.
@@ -53,7 +64,9 @@ rewrite the whole file, so also set `audit_log.ship_url` to send records
 to a separate collector the firewall cannot edit.
 
 ## Backlog
-- [ ] Presidio replaces regex redaction
+- [ ] Presidio replaces regex redaction (names, addresses)
+- [ ] Real classifier model (Llama Guard) and a before/after red-team run
+- [ ] Multi-turn attack detection
 - [ ] Dockerfile + compose; egress deny-by-default
 - [ ] OpenSearch / Wazuh / Grafana logging and alerts
 - [ ] Honeytokens (Canarytokens) for credential-probing alerts

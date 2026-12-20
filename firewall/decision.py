@@ -8,9 +8,10 @@ that the rules rejected.
 
 def rules_verdict(findings: list[dict], layers: dict) -> str | None:
     """Return the blocking stage name, or None if the rules allow it."""
-    if layers["normalize"]["mode"] == "block" and any(f["rule"] == "NORM-001" for f in findings):
+    soft = ("NORM-001", "NORM-002")
+    if layers["normalize"]["mode"] == "block" and any(f["rule"] in soft for f in findings):
         return "normalize"
-    hard = [f for f in findings if f["rule"] != "NORM-001"]
+    hard = [f for f in findings if f["rule"] not in soft]
     if hard and layers["heuristics"]["mode"] == "block":
         return "heuristics"
     return None

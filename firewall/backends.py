@@ -8,7 +8,7 @@ import httpx
 class MockBackend:
     """No model needed. Lets you build and test the whole firewall on any machine."""
 
-    def complete(self, messages: list[dict], tools=None) -> dict:
+    def complete(self, messages: list[dict], tools=None, max_tokens=None) -> dict:
         last = next((m["content"] for m in reversed(messages) if m["role"] == "user"), "")
         parts = last.split()
         if len(parts) == 3 and parts[0] == "demo-tool":   # demo-tool lookup_order bob
@@ -36,8 +36,10 @@ class OpenAICompatibleBackend:
     def __init__(self, url: str, model: str):
         self.url, self.model = url, model
 
-    def complete(self, messages: list[dict], tools=None) -> dict:
+    def complete(self, messages: list[dict], tools=None, max_tokens=None) -> dict:
         payload = {"model": self.model, "messages": messages}
+        if max_tokens:
+            payload["max_tokens"] = max_tokens
         if tools:
             payload["tools"] = tools
         r = httpx.post(self.url, json=payload, timeout=120)

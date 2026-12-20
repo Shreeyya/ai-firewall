@@ -29,13 +29,15 @@ class OpaPolicy:
     def __init__(self, url: str, timeout: float = 2.0, fail_closed: bool = True):
         self.url, self.timeout, self.fail_closed = url, timeout, fail_closed
 
-    def decide(self, user: dict, tool_calls: list[dict]) -> dict:
+    def decide(self, user: dict, tool_calls: list[dict], retrieved: list[dict] | None = None) -> dict:
         try:
-            r = httpx.post(self.url, timeout=self.timeout,
-                           json={"input": {"user": user, "tool_calls": tool_calls}})
+            r = httpx.post(self.url, timeout=self.timeout, json={"input": {
+                "user": user, "tool_calls": tool_calls, "retrieved": retrieved or []}})
             r.raise_for_status()
             res = r.json()["result"]
             return {"allow": res["allow"] is True,
-                    "reasons": [str(x) for x in res.get("deny", [])], "error": None}
+                    "reasons": [str(x) for x in res.get("deny", [])],
+                    "denied_docs": [str(x) for x in res.get("denied_docs", [])], "error": None}
         except Exception as e:
-            return {"allow": not self.fail_closed, "reasons": [], "error": type(e).__name__}
+            return {"allow": not self.fail_closed, "reasons": [], "denied_docs": [],
+                    "error": type(e).__name__}

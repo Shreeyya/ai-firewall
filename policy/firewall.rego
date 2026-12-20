@@ -31,3 +31,13 @@ deny contains msg if {
 	owner != input.user.id
 	msg := sprintf("%q may only access their own data, not %q", [input.user.id, owner])
 }
+
+# RAG scope (LLM08): documents retrieved for a request must belong to the
+# user (or be public) when the role is limited to its own data. The firewall
+# drops the documents listed here instead of sending them to the model.
+denied_docs contains doc.doc_id if {
+	some doc in input.retrieved
+	data.roles[input.user.role].scope == "own"
+	doc.owner != input.user.id
+	doc.owner != "public"
+}
